@@ -10,6 +10,11 @@ from .models import Note
 
 SYSTEM = "You are a helpful study assistant. Use simple words."
 
+SEARCH_SYSTEM = """Answer questions about the user's notes.
+Search the notes first, and use only what they say.
+If the answer is not there, say "The notes do not say."
+Use plain text and short sentences."""
+
 
 class AIError(Exception):
     """A problem we can explain to the user in one friendly sentence."""
@@ -48,6 +53,7 @@ def ask_ai(prompt):
     except anthropic.APIConnectionError:
         raise AIError("Cannot reach the AI service. Check your internet.")
 
+    print("Tokens in:", response.usage.input_tokens, "out:", response.usage.output_tokens)
     if response.stop_reason != "end_turn":
         raise AIError("The AI did not finish its answer. Try again.")
     return get_text(response)
@@ -84,13 +90,6 @@ def suggest_tags(note_text):
     if response.stop_reason != "end_turn":
         raise AIError("Could not get tags. Try again.")
     return response.parsed_output.tags
-
-
-
-SEARCH_SYSTEM = """Answer questions about the user's notes.
-Search the notes first, and use only what they say.
-If the answer is not there, say "The notes do not say."
-Use plain text and short sentences."""
 
 
 @beta_tool

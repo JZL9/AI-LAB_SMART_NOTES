@@ -115,3 +115,20 @@ def ask_notes(request):
         except AIError as error:
             messages.error(request, str(error))
     return render(request, "notes/ask_notes.html", {"question": question, "answer": answer})
+
+
+
+@require_POST
+def note_explain(request, pk):
+    note = get_object_or_404(Note, pk=pk)
+    prompt = f"Explain this note to a 10-year-old. Use plain text.\n\n{note.body}"
+    answer = ""
+    try:
+        answer = ask_ai(prompt)
+    except AIError as error:
+        messages.error(request, str(error))
+    return render(
+        request,
+        "notes/note_detail.html",
+        {"note": note, "question": "In simple words", "answer": answer},
+    )

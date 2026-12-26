@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .models import Note
@@ -53,3 +53,23 @@ class NoteTests(TestCase):
         response = self.client.get(reverse("note_list"), {"q": "milk"})
         self.assertContains(response, "Shopping")
         self.assertNotContains(response, "Python lists")
+
+
+
+@override_settings(AI_PRACTICE_MODE=True)
+class AIFeatureTests(TestCase):
+    def setUp(self):
+        self.note = Note.objects.create(title="Python lists", body="A list keeps items in order.")
+
+    def test_summarize_saves_the_answer(self):
+        self.client.post(reverse("note_summarize", args=[self.note.pk]))
+        self.note.refresh_from_db()
+        self.assertIn("Practice mode", self.note.summary)
+
+    def test_ask_all_notes_shows_the_answer(self):
+        response = self.client.post(reverse("ask_notes"), {"question": "What is a list?"})
+        self.assertContains(response, "Practice mode")
+
+    def test_explain_shows_the_answer(self):
+        response = self.client.post(reverse("note_explain", args=[self.note.pk]))
+        self.assertContains(response, "Practice mode")
