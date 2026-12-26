@@ -1,7 +1,24 @@
+import os
+
 import anthropic
 from django.conf import settings
+from pydantic import BaseModel, ValidationError
 
 SYSTEM = "You are a helpful study assistant. Use simple words."
+
+
+class AIError(Exception):
+    """A problem we can explain to the user in one friendly sentence."""
+
+
+class TagList(BaseModel):
+    tags: list[str]
+
+
+def get_client():
+    if not os.getenv("ANTHROPIC_API_KEY"):
+        raise AIError("The API key is missing. Add it to your .env file.")
+    return anthropic.Anthropic()
 
 
 def ask_ai(prompt):
@@ -9,14 +26,26 @@ def ask_ai(prompt):
     if settings.AI_PRACTICE_MODE:
         return "Practice mode: the AI answer will appear here."
 
-    client = anthropic.Anthropic()
-    response = client.messages.create(
-        model=settings.AI_MODEL,
-        max_tokens=2000,
-        output_config={"effort": "low"},
-        system=SYSTEM,
-        messages=[{"role": "user", "content": prompt}],
-    )
+    try:
+        client = get_client()
+        response = client.messages.create(
+            model=settings.AI_MODEL,
+            max_tokens=2000,
+            output_config={"effort": "low"},
+            system=SYSTEM,
+            messages=[{"role": "user", "content": prompt}],
+        )
+    except anthropic.AuthenticationError:
+        raise AIError("The API key is not correct. Check your .env file.")
+    except anthropic.RateLimitError:
+        raise AIError("Too many requests. Wait a minute and try again.")
+    except anthropic.APIStatusError:
+        raise AIError("The AI service has a problem. Try again later.")
+    except anthropic.APIConnectionError:
+        raise AIError("Cannot reach the AI service. Check your internet.")
+
+    if response.stop_reason != "end_turn":
+        raise AIError("The AI did not finish its answer. Try again.")
     return get_text(response)
 
 
@@ -26,3 +55,28 @@ def get_text(response):
         if block.type == "text":
             text += block.text
     return text
+
+
+def suggest_tags(note_text):
+    """Ask the AI for tags and return them as a Python list."""
+    if settings.AI_PRACTICE_MODE:
+        return ["practice", "mode"]
+
+    try:
+        client = get_client()
+        response = client.messages.parse(
+            model=settings.AI_MODEL,
+            max_tokens=2000,
+            output_config={"effort": "low"},
+            messages=[{
+                "role": "user",
+                "content": f"Suggest 3 short tags for this note:\n\n{note_text}",
+            }],
+            output_format=TagList,
+        )
+    except (anthropic.APIError, ValidationError):
+        raise AIError("Could not get tags. Try again.")
+
+    if response.stop_reason != "end_turn":
+        raise AIError("Could not get tags. Try again.")
+    return response.parsed_output.tags
