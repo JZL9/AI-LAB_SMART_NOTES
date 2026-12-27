@@ -130,3 +130,43 @@ def ask_all_notes(question):
     if response.stop_reason != "end_turn":
         raise AIError("The AI did not finish its answer. Try again.")
     return get_text(response)
+
+
+class TaskItem(BaseModel):
+    title: str
+    owner: str
+    due: str
+
+
+class TaskItems(BaseModel):
+    tasks: list[TaskItem]
+
+
+def extract_tasks(note_text):
+    """Ask the AI for the tasks in a note and return them as a Python list."""
+    if settings.AI_PRACTICE_MODE:
+        return [TaskItem(title="Practice task", owner="Practice owner", due="")]
+
+    prompt = f"""Find the tasks in the note below.
+For each task give a short title, the owner and the due date.
+Use only what the note says. If the owner or the due date is not there, use an empty string.
+If there are no tasks, return an empty list.
+
+<note>
+{note_text}
+</note>"""
+    try:
+        client = get_client()
+        response = client.messages.parse(
+            model=settings.AI_MODEL,
+            max_tokens=2000,
+            output_config={"effort": "low"},
+            messages=[{"role": "user", "content": prompt}],
+            output_format=TaskItems,
+        )
+    except (anthropic.APIError, ValidationError):
+        raise AIError("Could not get the tasks. Try again.")
+
+    if response.stop_reason != "end_turn":
+        raise AIError("Could not get the tasks. Try again.")
+    return response.parsed_output.tasks

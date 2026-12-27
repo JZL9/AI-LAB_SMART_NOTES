@@ -73,3 +73,11 @@ class AIFeatureTests(TestCase):
     def test_explain_shows_the_answer(self):
         response = self.client.post(reverse("note_explain", args=[self.note.pk]))
         self.assertContains(response, "Practice mode")
+
+    def test_extract_tasks_saves_tasks_once(self):
+        url = reverse("note_tasks", args=[self.note.pk])
+        self.client.post(url)
+        self.client.post(url)
+        self.assertEqual(self.note.tasks.count(), 1)
+        response = self.client.get(reverse("note_detail", args=[self.note.pk]))
+        self.assertContains(response, "Practice task")

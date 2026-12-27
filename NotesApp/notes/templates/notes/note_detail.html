@@ -45,4 +45,23 @@
   <button type="submit">Explain simply</button>
 </form>
 
+<h2>Tasks</h2>
+{% if note.tasks.all %}
+  <table border="1" cellpadding="8" style="border-collapse: collapse; width: 100%;">
+    <tr><th>Task</th><th>Owner</th><th>Due</th></tr>
+    {% for task in note.tasks.all %}
+      <tr>
+        <td>{{ task.title }}</td>
+        <td>{{ task.owner|default:"-" }}</td>
+        <td>{{ task.due|default:"-" }}</td>
+      </tr>
+    {% endfor %}
+  </table>
+  <br>
+{% endif %}
+<form method="post" action="{% url 'note_tasks' note.pk %}">
+  {% csrf_token %}
+  <button type="submit">Extract tasks</button>
+</form>
+
 {% endblock %}

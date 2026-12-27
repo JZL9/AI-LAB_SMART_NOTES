@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from django.views.decorators.http import require_POST
 
-from .ai import AIError, ask_ai, ask_all_notes, suggest_tags
+from .ai import AIError, ask_ai, ask_all_notes, extract_tasks, suggest_tags
 from .forms import NoteForm
 from .models import Note
 
@@ -132,3 +132,20 @@ def note_explain(request, pk):
         "notes/note_detail.html",
         {"note": note, "question": "In simple words", "answer": answer},
     )
+
+
+@require_POST
+def note_tasks(request, pk):
+    note = get_object_or_404(Note, pk=pk)
+    try:
+        items = extract_tasks(note.body)
+    except AIError as error:
+        messages.error(request, str(error))
+        return redirect("note_detail", pk=note.pk)
+
+    note.tasks.all().delete()
+    for item in items:
+        note.tasks.create(title=item.title[:200], owner=item.owner[:100], due=item.due[:100])
+    if not items:
+        messages.info(request, "No tasks found in this note.")
+    return redirect("note_detail", pk=note.pk)
